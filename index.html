@@ -857,21 +857,22 @@
                 </svg>
                 <span>Switch</span>
             </button>
-            <button class="header-pill-btn" id="lock-app-btn" style="display:none;" onclick="lockApp()" title="Lock App">
+            <button class="header-pill-btn" id="logout-app-btn" style="display:none;" onclick="logoutApp()" title="Logout">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
                 </svg>
-                <span>Lock</span>
+                <span>Logout</span>
             </button>
         </div>
     </div>
 
     <div class="body-content">
-        <!-- Lock / Login Screen -->
+        <!-- Login Screen -->
         <div id="login-section">
-            <div class="login-title">Gateway Locked</div>
-            <div class="login-sub">Sign in or use fingerprint to continue</div>
+            <div class="login-title">Login</div>
+            <div class="login-sub">Sign in to continue</div>
 
             <div id="login-card-box">
                 <div class="field-group">
@@ -886,10 +887,11 @@
 
                 <button class="btn" onclick="handlePasswordLogin()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                        <path d="M7 11V7a5 5 0 0 1 9.9-1"></path>
+                        <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                        <polyline points="10 17 15 12 10 7"></polyline>
+                        <line x1="15" y1="12" x2="3" y2="12"></line>
                     </svg>
-                    <span>Unlock Gateway</span>
+                    <span>Login</span>
                 </button>
             </div>
 
@@ -1608,6 +1610,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     const AUTH_USER = "admin";
     const AUTH_PASS = "2005";
     const BIO_CRED_KEY = "upi_gateway_bio_cred_id";
+    const SESSION_EXPIRY_KEY = "upi_gateway_session_expiry";
+    const SESSION_DURATION_MS = 10 * 60 * 1000; // 10 Minutes
 
     const PROFILES = {
         shop: {
@@ -1632,6 +1636,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     let isUnlocked = false;
     let activeProfile = null;
     let countdownInterval = null;
+    let autoLogoutTimer = null;
     let currentAmountStr = "";
     let limitExceededActive = false;
 
@@ -1671,6 +1676,30 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     document.addEventListener("pointerdown", enterAutoFullscreen, { once: true });
     document.addEventListener("keydown", enterAutoFullscreen, { once: true });
+
+    // Session persistence & 10-minute auto-logout management
+    function extendSession(customExpiryMs = null) {
+        if (!isUnlocked) return;
+        const expiry = customExpiryMs || (Date.now() + SESSION_DURATION_MS);
+        try {
+            localStorage.setItem(SESSION_EXPIRY_KEY, String(expiry));
+        } catch (e) {}
+
+        clearTimeout(autoLogoutTimer);
+        const remaining = Math.max(0, expiry - Date.now());
+        autoLogoutTimer = setTimeout(() => {
+            logoutApp(true);
+        }, remaining);
+    }
+
+    // Reset 10-minute inactivity timer whenever user interacts while logged in
+    ["pointerdown", "keydown", "input"].forEach(evt => {
+        document.addEventListener(evt, () => {
+            if (isUnlocked) {
+                extendSession();
+            }
+        }, { passive: true });
+    });
 
     // Boosted Web Audio API Sound Synthesizer (100% Offline)
     let audioCtx = null;
@@ -1731,15 +1760,25 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         }
     }
 
-    // Check WebAuthn / Fingerprint support on page load
-    async function initBiometrics() {
+    // Check active session first on page load; otherwise check biometrics
+    async function initAppAuth() {
+        try {
+            const savedExpiry = parseInt(localStorage.getItem(SESSION_EXPIRY_KEY) || "0", 10);
+            if (savedExpiry && Date.now() < savedExpiry) {
+                completeUnlock(true, savedExpiry);
+                return;
+            } else {
+                localStorage.removeItem(SESSION_EXPIRY_KEY);
+            }
+        } catch (e) {}
+
+        // Session expired or not logged in -> check fingerprint support
         try {
             if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
                 const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
                 const savedCred = localStorage.getItem(BIO_CRED_KEY);
                 if (available && savedCred) {
                     document.getElementById("fingerprint-unlock-area").style.display = "block";
-                    // Automatically prompt fingerprint on mobile launch if enrolled
                     setTimeout(() => {
                         if (!isUnlocked) unlockWithFingerprint(true);
                     }, 300);
@@ -1822,7 +1861,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
             });
 
             if (assertion) {
-                completeUnlock();
+                completeUnlock(false);
             }
         } catch (err) {
             if (!silent) {
@@ -1839,7 +1878,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
         if (u === AUTH_USER && p === AUTH_PASS) {
             authError.classList.remove("visible");
-            completeUnlock();
+            completeUnlock(false);
         } else {
             authError.classList.add("visible");
             const box = document.getElementById("login-card-box");
@@ -1853,8 +1892,10 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         }
     }
 
-    async function completeUnlock() {
+    async function completeUnlock(fromRefresh = false, existingExpiry = null) {
         isUnlocked = true;
+        extendSession(existingExpiry);
+
         loginUserInput.value = "";
         loginPassInput.value = "";
         authError.classList.remove("visible");
@@ -1863,7 +1904,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         selectSection.style.display = "block";
 
         document.getElementById("header-subtitle").innerText = "Select an account to continue";
-        document.getElementById("lock-app-btn").style.display = "inline-flex";
+        document.getElementById("switch-account-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "inline-flex";
 
         // Show "Enable Fingerprint" banner if supported on HTTPS and not yet registered
         try {
@@ -1874,22 +1916,28 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
             }
         } catch (e) {}
 
-        triggerHaptic(30);
-        playGenerateSound();
+        if (!fromRefresh) {
+            triggerHaptic(30);
+            playGenerateSound();
+        }
     }
 
-    function lockApp() {
+    function logoutApp(isAuto = false) {
         clearInterval(countdownInterval);
+        clearTimeout(autoLogoutTimer);
         isUnlocked = false;
         activeProfile = null;
+
+        try {
+            localStorage.removeItem(SESSION_EXPIRY_KEY);
+        } catch (e) {}
 
         document.getElementById("header-default-icon").style.display = "flex";
         document.getElementById("header-hantex-logo").style.display = "none";
         document.getElementById("header-mk-initials").style.display = "none";
         document.getElementById("header-verified").style.display = "none";
         document.getElementById("switch-account-btn").style.display = "none";
-        document.getElementById("lock-app-btn").style.display = "inline-flex";
-        document.getElementById("lock-app-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "none";
 
         document.getElementById("header-title").innerText = "UPI Payment Gateway";
         document.getElementById("header-subtitle").innerText = "Authentication required";
@@ -1903,13 +1951,23 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         loginPassInput.value = "";
         authError.classList.remove("visible");
 
-        triggerHaptic(25);
-        playResetSound();
+        // Ensure fingerprint button shows on login screen if enrolled
+        try {
+            if (localStorage.getItem(BIO_CRED_KEY)) {
+                document.getElementById("fingerprint-unlock-area").style.display = "block";
+            }
+        } catch (e) {}
+
+        if (!isAuto) {
+            triggerHaptic(25);
+            playResetSound();
+        }
         setTimeout(() => loginUserInput.focus(), 60);
     }
 
     function selectProfile(type) {
         enterAutoFullscreen();
+        extendSession();
         activeProfile = PROFILES[type];
 
         document.getElementById("header-default-icon").style.display = "none";
@@ -1917,7 +1975,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         document.getElementById("header-mk-initials").style.display = (type === "personal") ? "flex" : "none";
         document.getElementById("header-verified").style.display = "inline-flex";
         document.getElementById("switch-account-btn").style.display = "inline-flex";
-        document.getElementById("lock-app-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "none";
 
         document.getElementById("header-title").innerText = activeProfile.payeeName;
         document.getElementById("header-subtitle").innerText = activeProfile.upiId;
@@ -1940,6 +1998,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function goToProfileSelect() {
         clearInterval(countdownInterval);
+        extendSession();
         activeProfile = null;
 
         document.getElementById("header-default-icon").style.display = "flex";
@@ -1947,6 +2006,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         document.getElementById("header-mk-initials").style.display = "none";
         document.getElementById("header-verified").style.display = "none";
         document.getElementById("switch-account-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "inline-flex";
 
         document.getElementById("header-title").innerText = "UPI Payment Gateway";
         document.getElementById("header-subtitle").innerText = "Select an account to continue";
@@ -2008,6 +2068,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     function generateQR() {
         if (!isUnlocked || !activeProfile) return;
         enterAutoFullscreen();
+        extendSession();
         const amount = parseFloat(amountInput.value);
 
         if (!amount || amount <= 0) {
@@ -2051,7 +2112,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         document.getElementById("display-note").innerText = note ? `Note: ${note}` : "";
 
         document.getElementById("switch-account-btn").style.display = "none";
-        document.getElementById("lock-app-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "none";
 
         inputSection.style.display = "none";
         qrSection.style.display = "block";
@@ -2104,8 +2165,9 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function resetForm() {
         clearInterval(countdownInterval);
+        extendSession();
         document.getElementById("switch-account-btn").style.display = "inline-flex";
-        document.getElementById("lock-app-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "none";
         qrSection.style.display = "none";
         inputSection.style.display = "block";
         amountInput.value = "";
@@ -2120,6 +2182,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function downloadQR() {
         if (!activeProfile) return;
+        extendSession();
         triggerHaptic(25);
         const srcCanvas = document.getElementById("qr-canvas");
         const fullLogo = document.getElementById("hantex-full-logo");
@@ -2155,8 +2218,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         link.click();
     }
 
-    // Initialize fingerprint check on load
-    initBiometrics();
+    // Initialize session / fingerprint check on load
+    initAppAuth();
 </script>
 
 </body>

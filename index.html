@@ -846,6 +846,134 @@
             font-weight: 600;
         }
 
+        /* Share Link Popup Modal */
+        .share-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(2px);
+            z-index: 120;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .share-modal-backdrop.open {
+            display: flex;
+            animation: overlayFade 0.14s ease-out;
+        }
+
+        .share-modal-card {
+            background: #ffffff;
+            width: 100%;
+            max-width: 360px;
+            border-radius: 18px;
+            padding: 20px;
+            box-shadow: 0 24px 44px -12px rgba(0, 0, 0, 0.28);
+            border: 1px solid var(--border);
+            text-align: left;
+        }
+
+        .share-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 12px;
+        }
+
+        .share-modal-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .share-modal-close {
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            color: var(--text-muted);
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .share-link-preview {
+            background: var(--input-bg);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 11px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            color: var(--text-main);
+            word-break: break-all;
+            margin-bottom: 14px;
+            max-height: 82px;
+            overflow-y: auto;
+        }
+
+        .share-modal-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+        }
+
+        .btn-wa-popup {
+            width: 100%;
+            padding: 12px 14px;
+            border: none;
+            border-radius: 11px;
+            background: #16a34a;
+            color: #ffffff;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+
+        .btn-wa-popup:hover {
+            background: #15803d;
+        }
+
+        .btn-copy-popup {
+            width: 100%;
+            padding: 11px 14px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+            background: var(--input-bg);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-copy-popup:hover {
+            border-color: var(--accent);
+            background: #ffffff;
+        }
+
+        .share-modal-status {
+            margin-top: 10px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--success-text);
+            text-align: center;
+            min-height: 16px;
+        }
+
         /* Step 2: QR Screen */
         #qr-section {
             display: none;
@@ -1224,6 +1352,27 @@
             <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
         </svg>
         <span>100% Offline &amp; Secure Dynamic UPI QR</span>
+    </div>
+</div>
+
+
+<!-- Share Link Popup Modal -->
+<div class="share-modal-backdrop" id="share-modal-backdrop" onclick="closeShareModal(event)">
+    <div class="share-modal-card" onclick="event.stopPropagation()">
+        <div class="share-modal-header">
+            <div class="share-modal-title">Share Payment Link</div>
+            <button class="share-modal-close" onclick="closeShareModal()" title="Close">&times;</button>
+        </div>
+        <div class="share-link-preview" id="share-link-preview"></div>
+        <div class="share-modal-actions">
+            <a class="btn-wa-popup" id="wa-share-link-btn" href="#" target="_blank" rel="noopener noreferrer">
+                <span>Share via WhatsApp</span>
+            </a>
+            <button class="btn-copy-popup" id="copy-share-link-btn" onclick="copyModalShareLink()">
+                <span>Copy UPI Link</span>
+            </button>
+        </div>
+        <div class="share-modal-status" id="share-modal-status"></div>
     </div>
 </div>
 
@@ -2690,27 +2839,59 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         link.click();
     }
 
+    let latestGeneratedUpiShareLink = "";
+
+    function openShareModal(upiLink) {
+        latestGeneratedUpiShareLink = upiLink;
+        const backdrop = document.getElementById("share-modal-backdrop");
+        const preview = document.getElementById("share-link-preview");
+        const waBtn = document.getElementById("wa-share-link-btn");
+        const statusEl = document.getElementById("share-modal-status");
+
+        if (preview) preview.innerText = upiLink;
+        if (waBtn) waBtn.href = `https://wa.me/?text=${encodeURIComponent(upiLink)}`;
+        if (statusEl) statusEl.innerText = "";
+        if (backdrop) backdrop.classList.add("open");
+    }
+
+    function closeShareModal(event) {
+        if (event && event.target && event.target.id !== "share-modal-backdrop") return;
+        const backdrop = document.getElementById("share-modal-backdrop");
+        if (backdrop) backdrop.classList.remove("open");
+    }
+
+    async function copyModalShareLink() {
+        if (!latestGeneratedUpiShareLink) return;
+        const statusEl = document.getElementById("share-modal-status");
+        try {
+            await navigator.clipboard.writeText(latestGeneratedUpiShareLink);
+            if (statusEl) statusEl.innerText = "UPI link copied!";
+            playSelectSound();
+        } catch (e) {
+            prompt("Copy this UPI link:", latestGeneratedUpiShareLink);
+        }
+    }
+
     async function sharePaymentLink() {
         if (!activeProfile || !currentAmountStr) return;
         extendSession();
         triggerHaptic(25);
 
-        const baseUrl = window.location.href.split("?")[0].split("#")[0];
-        const params = new URLSearchParams();
-        params.set("to", activeProfile.key);
-        params.set("am", currentAmountStr);
+        const amtNum = parseFloat(currentAmountStr);
+        const amtParam = Number.isInteger(amtNum) ? String(amtNum) : String(amtNum);
+        const payeeUpper = activeProfile.payeeName.toUpperCase();
+
+        let upiShareLink = `upi://pay?pa=${encodeURIComponent(activeProfile.upiId)}&pn=${encodeURIComponent(payeeUpper)}`;
         if (currentNoteStr) {
-            params.set("tn", currentNoteStr);
+            upiShareLink += `&tn=${encodeURIComponent(currentNoteStr)}`;
         }
-        const shareUrl = `${baseUrl}?${params.toString()}`;
-        const shareText = `Pay ₹${currentAmountStr} to ${activeProfile.payeeName}${currentNoteStr ? " (" + currentNoteStr + ")" : ""}`;
+        upiShareLink += `&am=${encodeURIComponent(amtParam)}&cu=INR`;
+        latestGeneratedUpiShareLink = upiShareLink;
 
         if (navigator.share) {
             try {
                 await navigator.share({
-                    title: `Pay ₹${currentAmountStr} - ${activeProfile.payeeName}`,
-                    text: shareText,
-                    url: shareUrl
+                    url: upiShareLink
                 });
                 return;
             } catch (err) {
@@ -2718,15 +2899,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
             }
         }
 
-        const toastEl = document.getElementById("share-toast");
-        try {
-            await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
-            toastEl.innerText = "Payment link copied! Paste in WhatsApp.";
-            toastEl.style.display = "block";
-            playSelectSound();
-        } catch (e) {
-            prompt("Copy this payment link to share on WhatsApp:", shareUrl);
-        }
+        openShareModal(upiShareLink);
     }
 
     noteInput.addEventListener("focus", function() {

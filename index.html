@@ -2103,6 +2103,146 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         }
     }
 
+    let isHandlingPopstate = false;
+    let lastGeneratedAmountNum = 0;
+
+    function pushAppHistory(stateObj) {
+        if (isHandlingPopstate || isSharedCustomerView) return;
+        try {
+            history.pushState(stateObj, "", window.location.pathname + window.location.search);
+        } catch (e) {}
+    }
+
+    function replaceAppHistory(stateObj) {
+        if (isSharedCustomerView) return;
+        try {
+            history.replaceState(stateObj, "", window.location.pathname + window.location.search);
+        } catch (e) {}
+    }
+
+    function applySelectScreenUI(fromPopstate = false) {
+        clearInterval(countdownInterval);
+        activeProfile = null;
+
+        document.getElementById("header-default-icon").style.display = "flex";
+        document.getElementById("header-hantex-logo").style.display = "none";
+        document.getElementById("header-mk-initials").style.display = "none";
+        document.getElementById("header-verified").style.display = "none";
+        document.getElementById("switch-account-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "inline-flex";
+
+        document.getElementById("header-title").innerText = "UPI Payment Gateway";
+        document.getElementById("header-subtitle").innerText = "Select an account to continue";
+
+        loginSection.style.display = "none";
+        inputSection.style.display = "none";
+        qrSection.style.display = "none";
+        selectSection.style.display = "block";
+
+        setTimeout(() => updateProfileHighlight(selectedProfileIdx), 40);
+        if (!fromPopstate) {
+            triggerHaptic(20);
+            playResetSound();
+        }
+    }
+
+    function applyInputScreenUI(profileType, fromPopstate = false, keepValues = false) {
+        clearInterval(countdownInterval);
+        activeProfile = PROFILES[profileType];
+        selectedProfileIdx = (profileType === "shop") ? 0 : 1;
+
+        document.getElementById("header-default-icon").style.display = "none";
+        document.getElementById("header-hantex-logo").style.display = (profileType === "shop") ? "flex" : "none";
+        document.getElementById("header-mk-initials").style.display = (profileType === "personal") ? "flex" : "none";
+        document.getElementById("header-verified").style.display = "inline-flex";
+        document.getElementById("switch-account-btn").style.display = "inline-flex";
+        document.getElementById("logout-app-btn").style.display = "none";
+
+        document.getElementById("header-title").innerText = activeProfile.payeeName;
+        document.getElementById("header-subtitle").innerText = activeProfile.upiId;
+        document.querySelector(".upi-apps-strip").innerHTML = activeProfile.appsText;
+
+        loginSection.style.display = "none";
+        selectSection.style.display = "none";
+        qrSection.style.display = "none";
+        inputSection.style.display = "block";
+
+        if (!keepValues) {
+            amountInput.value = "";
+            noteInput.value = "";
+        }
+        limitExceededActive = false;
+        amountBox.classList.remove("limit-error");
+        limitAlertMsg.classList.remove("visible");
+
+        if (!fromPopstate) {
+            triggerHaptic(25);
+            playSelectSound();
+        }
+        setTimeout(() => amountInput.focus(), 60);
+    }
+
+    function applyQrScreenUI(profileType, amountNum, noteStr = "", fromPopstate = false) {
+        activeProfile = PROFILES[profileType];
+        selectedProfileIdx = (profileType === "shop") ? 0 : 1;
+        lastGeneratedAmountNum = amountNum;
+        currentAmountStr = amountNum.toFixed(2);
+        currentNoteStr = noteStr;
+
+        document.getElementById("header-default-icon").style.display = "none";
+        document.getElementById("header-hantex-logo").style.display = (profileType === "shop") ? "flex" : "none";
+        document.getElementById("header-mk-initials").style.display = (profileType === "personal") ? "flex" : "none";
+        document.getElementById("header-verified").style.display = "inline-flex";
+        document.getElementById("switch-account-btn").style.display = "none";
+        document.getElementById("logout-app-btn").style.display = "none";
+
+        document.getElementById("header-title").innerText = activeProfile.payeeName;
+        document.getElementById("header-subtitle").innerText = activeProfile.upiId;
+        document.querySelector(".upi-apps-strip").innerHTML = activeProfile.appsText;
+        document.getElementById("share-toast").style.display = "none";
+
+        let upiUrl = `upi://pay?pa=${encodeURIComponent(activeProfile.upiId)}&pn=${encodeURIComponent(activeProfile.payeeName)}`;
+        if (activeProfile.merchantCode) {
+            upiUrl += `&mc=${activeProfile.merchantCode}`;
+        }
+        upiUrl += `&am=${currentAmountStr}&cu=INR`;
+        if (noteStr) {
+            upiUrl += `&tn=${encodeURIComponent(noteStr)}`;
+        }
+
+        const canvas = document.getElementById("qr-canvas");
+        renderOfflineQR(canvas, upiUrl, 220, activeProfile.key);
+
+        document.getElementById("expired-overlay").style.display = "none";
+        document.getElementById("display-amount").innerText = "₹" + Number(amountNum).toLocaleString("en-IN", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+        document.getElementById("display-note").innerText = noteStr ? `Note: ${noteStr}` : "";
+
+        loginSection.style.display = "none";
+        selectSection.style.display = "none";
+        inputSection.style.display = "none";
+        qrSection.style.display = "block";
+
+        if (document.activeElement) {
+            document.activeElement.blur();
+        }
+
+        clearInterval(countdownInterval);
+        if (disableTimerCb.checked) {
+            timerBanner.style.display = "none";
+        } else {
+            timerBanner.style.display = "flex";
+            startTimer(TIMER_SECONDS);
+        }
+
+        if (!fromPopstate) {
+            triggerHaptic(40);
+            playGenerateSound();
+        }
+    }
+
     async function completeUnlock(fromRefresh = false, existingExpiry = null) {
         isUnlocked = true;
         extendSession(existingExpiry);
@@ -2111,12 +2251,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         loginPassInput.value = "";
         authError.classList.remove("visible");
 
-        loginSection.style.display = "none";
-        selectSection.style.display = "block";
-
-        document.getElementById("header-subtitle").innerText = "Select an account to continue";
-        document.getElementById("switch-account-btn").style.display = "none";
-        document.getElementById("logout-app-btn").style.display = "inline-flex";
+        applySelectScreenUI(fromRefresh);
+        replaceAppHistory({ screen: "select" });
 
         try {
             if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
@@ -2125,8 +2261,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
                 document.getElementById("enable-bio-banner").style.display = (available && !savedCred) ? "flex" : "none";
             }
         } catch (e) {}
-
-        setTimeout(() => updateProfileHighlight(0), 40);
 
         if (!fromRefresh) {
             triggerHaptic(30);
@@ -2159,6 +2293,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         qrSection.style.display = "none";
         loginSection.style.display = "block";
 
+        replaceAppHistory({ screen: "login" });
+
         loginUserInput.value = "";
         loginPassInput.value = "";
         authError.classList.remove("visible");
@@ -2179,58 +2315,14 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     function selectProfile(type) {
         enterAutoFullscreen();
         extendSession();
-        activeProfile = PROFILES[type];
-        selectedProfileIdx = (type === "shop") ? 0 : 1;
-
-        document.getElementById("header-default-icon").style.display = "none";
-        document.getElementById("header-hantex-logo").style.display = (type === "shop") ? "flex" : "none";
-        document.getElementById("header-mk-initials").style.display = (type === "personal") ? "flex" : "none";
-        document.getElementById("header-verified").style.display = "inline-flex";
-        document.getElementById("switch-account-btn").style.display = "inline-flex";
-        document.getElementById("logout-app-btn").style.display = "none";
-
-        document.getElementById("header-title").innerText = activeProfile.payeeName;
-        document.getElementById("header-subtitle").innerText = activeProfile.upiId;
-        document.querySelector(".upi-apps-strip").innerHTML = activeProfile.appsText;
-
-        selectSection.style.display = "none";
-        qrSection.style.display = "none";
-        inputSection.style.display = "block";
-
-        amountInput.value = "";
-        noteInput.value = "";
-        limitExceededActive = false;
-        amountBox.classList.remove("limit-error");
-        limitAlertMsg.classList.remove("visible");
-
-        triggerHaptic(25);
-        playSelectSound();
-        setTimeout(() => amountInput.focus(), 60);
+        applyInputScreenUI(type, false, false);
+        pushAppHistory({ screen: "input", profile: type });
     }
 
     function goToProfileSelect() {
-        clearInterval(countdownInterval);
         extendSession();
-        activeProfile = null;
-
-        document.getElementById("header-default-icon").style.display = "flex";
-        document.getElementById("header-hantex-logo").style.display = "none";
-        document.getElementById("header-mk-initials").style.display = "none";
-        document.getElementById("header-verified").style.display = "none";
-        document.getElementById("switch-account-btn").style.display = "none";
-        document.getElementById("logout-app-btn").style.display = "inline-flex";
-
-        document.getElementById("header-title").innerText = "UPI Payment Gateway";
-        document.getElementById("header-subtitle").innerText = "Select an account to continue";
-
-        inputSection.style.display = "none";
-        qrSection.style.display = "none";
-        selectSection.style.display = "block";
-
-        setTimeout(() => updateProfileHighlight(selectedProfileIdx), 40);
-
-        triggerHaptic(20);
-        playResetSound();
+        applySelectScreenUI(false);
+        pushAppHistory({ screen: "select" });
     }
 
     function triggerShake() {
@@ -2406,51 +2498,14 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
             return;
         }
 
-        const formattedAmount = amount.toFixed(2);
-        currentAmountStr = formattedAmount;
         const note = noteInput.value.trim();
-        currentNoteStr = note;
-        document.getElementById("share-toast").style.display = "none";
-
-        let upiUrl = `upi://pay?pa=${encodeURIComponent(activeProfile.upiId)}&pn=${encodeURIComponent(activeProfile.payeeName)}`;
-        if (activeProfile.merchantCode) {
-            upiUrl += `&mc=${activeProfile.merchantCode}`;
-        }
-        upiUrl += `&am=${formattedAmount}&cu=INR`;
-        if (note) {
-            upiUrl += `&tn=${encodeURIComponent(note)}`;
-        }
-
-        const canvas = document.getElementById("qr-canvas");
-        renderOfflineQR(canvas, upiUrl, 220, activeProfile.key);
-
-        document.getElementById("expired-overlay").style.display = "none";
-        document.getElementById("display-amount").innerText = "₹" + Number(amount).toLocaleString("en-IN", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
+        applyQrScreenUI(activeProfile.key, amount, note, false);
+        pushAppHistory({
+            screen: "qr",
+            profile: activeProfile.key,
+            am: amount,
+            tn: note
         });
-        document.getElementById("display-note").innerText = note ? `Note: ${note}` : "";
-
-        document.getElementById("switch-account-btn").style.display = "none";
-        document.getElementById("logout-app-btn").style.display = "none";
-
-        inputSection.style.display = "none";
-        qrSection.style.display = "block";
-
-        if (document.activeElement) {
-            document.activeElement.blur();
-        }
-
-        triggerHaptic(40);
-        playGenerateSound();
-
-        clearInterval(countdownInterval);
-        if (disableTimerCb.checked) {
-            timerBanner.style.display = "none";
-        } else {
-            timerBanner.style.display = "flex";
-            startTimer(TIMER_SECONDS);
-        }
     }
 
     function startTimer(seconds) {
@@ -2484,21 +2539,36 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     }
 
     function resetForm() {
-        clearInterval(countdownInterval);
+        if (!activeProfile) return;
         extendSession();
-        document.getElementById("switch-account-btn").style.display = "inline-flex";
-        document.getElementById("logout-app-btn").style.display = "none";
-        qrSection.style.display = "none";
-        inputSection.style.display = "block";
-        amountInput.value = "";
-        noteInput.value = "";
-        limitExceededActive = false;
-        amountBox.classList.remove("limit-error");
-        limitAlertMsg.classList.remove("visible");
-        triggerHaptic(25);
-        playResetSound();
-        setTimeout(() => amountInput.focus(), 50);
+        applyInputScreenUI(activeProfile.key, false, false);
+        pushAppHistory({ screen: "input", profile: activeProfile.key });
     }
+
+    // Handle Browser / Mouse Back & Forward Buttons across all screens
+    window.addEventListener("popstate", function(event) {
+        if (isSharedCustomerView) return;
+        const state = event.state;
+        if (!state) return;
+
+        isHandlingPopstate = true;
+        try {
+            if (state.screen === "login" || !isUnlocked) {
+                logoutApp(true);
+            } else if (state.screen === "select") {
+                extendSession();
+                applySelectScreenUI(true);
+            } else if (state.screen === "input" && state.profile) {
+                extendSession();
+                applyInputScreenUI(state.profile, true, false);
+            } else if (state.screen === "qr" && state.profile && state.am) {
+                extendSession();
+                applyQrScreenUI(state.profile, state.am, state.tn || "", true);
+            }
+        } finally {
+            isHandlingPopstate = false;
+        }
+    });
 
     function downloadQR() {
         if (!activeProfile) return;
@@ -2566,7 +2636,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
             }
         }
 
-        // Fallback: Copy link to clipboard and show confirmation toast
         const toastEl = document.getElementById("share-toast");
         try {
             await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);

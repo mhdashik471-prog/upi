@@ -1888,6 +1888,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         document.getElementById("header-mk-initials").style.display = "none";
         document.getElementById("header-verified").style.display = "none";
         document.getElementById("switch-account-btn").style.display = "none";
+        document.getElementById("lock-app-btn").style.display = "inline-flex";
         document.getElementById("lock-app-btn").style.display = "none";
 
         document.getElementById("header-title").innerText = "UPI Payment Gateway";
@@ -1916,6 +1917,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         document.getElementById("header-mk-initials").style.display = (type === "personal") ? "flex" : "none";
         document.getElementById("header-verified").style.display = "inline-flex";
         document.getElementById("switch-account-btn").style.display = "inline-flex";
+        document.getElementById("lock-app-btn").style.display = "none";
 
         document.getElementById("header-title").innerText = activeProfile.payeeName;
         document.getElementById("header-subtitle").innerText = activeProfile.upiId;
@@ -2048,6 +2050,9 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         });
         document.getElementById("display-note").innerText = note ? `Note: ${note}` : "";
 
+        document.getElementById("switch-account-btn").style.display = "none";
+        document.getElementById("lock-app-btn").style.display = "none";
+
         inputSection.style.display = "none";
         qrSection.style.display = "block";
 
@@ -2099,6 +2104,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function resetForm() {
         clearInterval(countdownInterval);
+        document.getElementById("switch-account-btn").style.display = "inline-flex";
+        document.getElementById("lock-app-btn").style.display = "none";
         qrSection.style.display = "none";
         inputSection.style.display = "block";
         amountInput.value = "";

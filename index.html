@@ -46,6 +46,7 @@
         }
 
         .gateway-card {
+            position: relative;
             background: var(--card-bg);
             width: 100%;
             max-width: 400px;
@@ -53,6 +54,34 @@
             box-shadow: 0 20px 35px -10px rgba(0, 0, 0, 0.12), 0 4px 12px -2px rgba(0, 0, 0, 0.05);
             border: 1px solid var(--border);
             overflow: hidden;
+        }
+
+        /* Subtle Micro-Loading Bar (< 0.3s) during section transitions */
+        .section-loader-bar {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 3px;
+            width: 0%;
+            background: linear-gradient(90deg, #38bdf8, #2563eb, #10b981);
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: width 0.16s ease-out, opacity 0.14s ease-out;
+        }
+
+        .section-loader-bar.active {
+            width: 100%;
+            opacity: 1;
+        }
+
+        .body-content.section-fade-in {
+            animation: secFadeIn 0.18s ease-out;
+        }
+
+        @keyframes secFadeIn {
+            from { opacity: 0.35; transform: translateY(3px); }
+            to { opacity: 1; transform: translateY(0); }
         }
 
         /* Header Section */
@@ -912,6 +941,7 @@
 <body>
 
 <div class="gateway-card">
+    <div class="section-loader-bar" id="section-loader-bar"></div>
     <!-- Top Header -->
     <div class="header">
         <div class="merchant-left">
@@ -2122,6 +2152,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function applySelectScreenUI(fromPopstate = false) {
         clearInterval(countdownInterval);
+        runMicroTransition();
         activeProfile = null;
 
         document.getElementById("header-default-icon").style.display = "flex";
@@ -2148,6 +2179,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function applyInputScreenUI(profileType, fromPopstate = false, keepValues = false) {
         clearInterval(countdownInterval);
+        runMicroTransition();
         activeProfile = PROFILES[profileType];
         selectedProfileIdx = (profileType === "shop") ? 0 : 1;
 
@@ -2184,6 +2216,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function applyQrScreenUI(profileType, amountNum, noteStr = "", fromPopstate = false) {
         activeProfile = PROFILES[profileType];
+        runMicroTransition();
         selectedProfileIdx = (profileType === "shop") ? 0 : 1;
         lastGeneratedAmountNum = amountNum;
         currentAmountStr = amountNum.toFixed(2);
@@ -2243,6 +2276,27 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         }
     }
 
+    let microLoaderTimeout = null;
+    function runMicroTransition() {
+        const bar = document.getElementById("section-loader-bar");
+        const bodyEl = document.querySelector(".body-content");
+        if (!bar || !bodyEl) return;
+
+        clearTimeout(microLoaderTimeout);
+        bar.classList.remove("active");
+        void bar.offsetWidth;
+        bar.classList.add("active");
+
+        bodyEl.classList.remove("section-fade-in");
+        void bodyEl.offsetWidth;
+        bodyEl.classList.add("section-fade-in");
+
+        microLoaderTimeout = setTimeout(() => {
+            bar.classList.remove("active");
+            bar.style.width = "0%";
+        }, 170);
+    }
+
     async function completeUnlock(fromRefresh = false, existingExpiry = null) {
         isUnlocked = true;
         extendSession(existingExpiry);
@@ -2270,6 +2324,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function logoutApp(isAuto = false) {
         clearInterval(countdownInterval);
+        runMicroTransition();
         clearTimeout(autoLogoutTimer);
         isUnlocked = false;
         activeProfile = null;

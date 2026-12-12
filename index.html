@@ -1137,7 +1137,7 @@
                 <span>Maximum limit exceeded! Allowed up to ₹50,000.</span>
             </div>
             <div class="note-wrapper">
-                <input type="text" id="note" class="note-input" placeholder="Payment Notes" maxlength="40">
+                <input type="text" id="note" class="note-input" value="KDFK- " placeholder="Payment Notes" maxlength="40">
             </div>
             <button class="btn" id="generate-btn" onclick="generateQR()">
                 <span>Generate Payment QR</span>
@@ -2229,7 +2229,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
         if (!keepValues) {
             amountInput.value = "";
-            noteInput.value = "";
+            noteInput.value = "KDFK- ";
         }
         limitExceededActive = false;
         amountBox.classList.remove("limit-error");
@@ -2728,6 +2728,16 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
             prompt("Copy this payment link to share on WhatsApp:", shareUrl);
         }
     }
+
+    noteInput.addEventListener("focus", function() {
+        if (noteInput.value === "") {
+            noteInput.value = "KDFK- ";
+        }
+        const len = noteInput.value.length;
+        try {
+            noteInput.setSelectionRange(len, len);
+        } catch (e) {}
+    });
 
     // Initialize session / fingerprint check on load
     initAppAuth();

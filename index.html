@@ -56,32 +56,57 @@
             overflow: hidden;
         }
 
-        /* Subtle Micro-Loading Bar (< 0.3s) during section transitions */
-        .section-loader-bar {
+        /* Fast & Clear Section Loading Screen (< 0.3s = 280ms) */
+        .section-loading-overlay {
             position: absolute;
-            top: 0;
-            left: 0;
-            height: 3px;
-            width: 0%;
-            background: linear-gradient(90deg, #38bdf8, #2563eb, #10b981);
-            z-index: 50;
-            opacity: 0;
-            pointer-events: none;
-            transition: width 0.16s ease-out, opacity 0.14s ease-out;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(2px);
+            z-index: 60;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
 
-        .section-loader-bar.active {
-            width: 100%;
-            opacity: 1;
+        .section-loading-overlay.active {
+            display: flex;
+            animation: overlayFade 0.12s ease-out;
+        }
+
+        .section-spinner {
+            width: 28px;
+            height: 28px;
+            border: 3px solid #dbeafe;
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spinFast 0.45s linear infinite;
+        }
+
+        .section-loading-text {
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-muted);
+            letter-spacing: 0.02em;
+        }
+
+        @keyframes spinFast {
+            to { transform: rotate(360deg); }
+        }
+
+        @keyframes overlayFade {
+            from { opacity: 0; }
+            to { opacity: 1; }
         }
 
         .body-content.section-fade-in {
-            animation: secFadeIn 0.18s ease-out;
+            animation: secFadeIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
         }
 
         @keyframes secFadeIn {
-            from { opacity: 0.35; transform: translateY(3px); }
-            to { opacity: 1; transform: translateY(0); }
+            from { opacity: 0.2; transform: translateY(8px) scale(0.99); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
         }
 
         /* Header Section */
@@ -941,7 +966,10 @@
 <body>
 
 <div class="gateway-card">
-    <div class="section-loader-bar" id="section-loader-bar"></div>
+    <div class="section-loading-overlay" id="section-loading-overlay">
+        <div class="section-spinner"></div>
+        <div class="section-loading-text">Loading...</div>
+    </div>
     <!-- Top Header -->
     <div class="header">
         <div class="merchant-left">
@@ -2278,23 +2306,22 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     let microLoaderTimeout = null;
     function runMicroTransition() {
-        const bar = document.getElementById("section-loader-bar");
+        const overlay = document.getElementById("section-loading-overlay");
         const bodyEl = document.querySelector(".body-content");
-        if (!bar || !bodyEl) return;
+        if (!overlay || !bodyEl) return;
 
         clearTimeout(microLoaderTimeout);
-        bar.classList.remove("active");
-        void bar.offsetWidth;
-        bar.classList.add("active");
+        overlay.classList.remove("active");
+        void overlay.offsetWidth;
+        overlay.classList.add("active");
 
         bodyEl.classList.remove("section-fade-in");
         void bodyEl.offsetWidth;
         bodyEl.classList.add("section-fade-in");
 
         microLoaderTimeout = setTimeout(() => {
-            bar.classList.remove("active");
-            bar.style.width = "0%";
-        }, 170);
+            overlay.classList.remove("active");
+        }, 280);
     }
 
     async function completeUnlock(fromRefresh = false, existingExpiry = null) {

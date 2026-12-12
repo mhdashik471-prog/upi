@@ -350,10 +350,32 @@
             transition: border-color 0.2s, background-color 0.2s, transform 0.12s, box-shadow 0.2s;
         }
 
-        .profile-card:hover {
+        .profile-card:hover,
+        .profile-card.kb-selected,
+        .profile-card:focus-visible {
             border-color: var(--accent);
             background: #ffffff;
-            box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.16);
+            box-shadow: 0 8px 20px -6px rgba(37, 99, 235, 0.18);
+            outline: none;
+        }
+        .profile-card.kb-selected .profile-arrow,
+        .profile-card:focus-visible .profile-arrow {
+            color: var(--accent);
+            transform: translateX(3px);
+        }
+        .tiny-checkbox-label:focus-within {
+            opacity: 1;
+            color: var(--accent);
+            outline: 1.5px solid var(--accent);
+            outline-offset: 3px;
+            border-radius: 4px;
+        }
+        .btn:focus-visible,
+        .btn-back-pill:focus-visible,
+        .btn-download-center:focus-visible,
+        .btn-fingerprint:focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
         }
 
         .profile-card:active {
@@ -665,15 +687,18 @@
             transform: scale(0.96);
         }
 
-        /* Centered Download QR Button */
+        /* Centered Action Buttons Row (Download QR & Share Link) */
         .download-row {
             display: flex;
             justify-content: center;
+            align-items: center;
+            gap: 10px;
             margin-top: 16px;
+            flex-wrap: wrap;
         }
 
         .btn-download-center {
-            padding: 11px 24px;
+            padding: 11px 18px;
             border: 1px solid var(--border);
             border-radius: 11px;
             background: var(--input-bg);
@@ -695,6 +720,76 @@
 
         .btn-download-center:active {
             transform: scale(0.97);
+        }
+
+        .btn-share-link {
+            padding: 11px 18px;
+            border: none;
+            border-radius: 11px;
+            background: #059669;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .btn-share-link:hover {
+            background: #047857;
+        }
+
+        .btn-share-link:active {
+            transform: scale(0.97);
+        }
+
+        .btn-share-link:focus-visible {
+            outline: 2px solid #059669;
+            outline-offset: 2px;
+        }
+
+        /* Customer Direct Pay Button (Shown when opened via Shared Link) */
+        .btn-upi-pay-direct {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: #16a34a;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            margin-top: 16px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            text-decoration: none;
+            box-shadow: 0 6px 16px rgba(22, 163, 74, 0.28);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .btn-upi-pay-direct:hover {
+            background: #15803d;
+        }
+
+        .btn-upi-pay-direct:active {
+            transform: scale(0.98);
+        }
+
+        .share-toast {
+            display: none;
+            margin-top: 10px;
+            padding: 7px 12px;
+            border-radius: 8px;
+            background: var(--success-bg);
+            border: 1px solid var(--success-border);
+            color: var(--success-text);
+            font-size: 12px;
+            font-weight: 600;
         }
 
         /* Step 2: QR Screen */
@@ -885,7 +980,7 @@
                 </div>
                 <div class="auth-error" id="auth-error">Invalid username or password</div>
 
-                <button class="btn" onclick="handlePasswordLogin()">
+                <button class="btn" id="login-submit-btn" onclick="handlePasswordLogin()">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
                         <polyline points="10 17 15 12 10 7"></polyline>
@@ -898,7 +993,7 @@
             <!-- Fingerprint Unlock Section (Shown when supported & enrolled on HTTPS) -->
             <div id="fingerprint-unlock-area" style="display:none;">
                 <div class="bio-divider">or</div>
-                <button class="btn-fingerprint" onclick="unlockWithFingerprint()">
+                <button class="btn-fingerprint" id="fingerprint-btn" onclick="unlockWithFingerprint()">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M2 12C2 6.5 6.5 2 12 2a10 10 0 0 1 8 4"></path>
                         <path d="M5 19.5C5.5 18 6 15 6 12c0-.7.12-1.37.34-2"></path>
@@ -999,7 +1094,7 @@
         <div id="qr-section">
             <!-- Top-Left Back Button above Warning Banner -->
             <div class="qr-top-nav">
-                <button class="btn-back-pill" onclick="resetForm()" title="Back to Amount">
+                <button class="btn-back-pill" id="back-qr-btn" onclick="resetForm()" title="Back to Amount">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
                         <line x1="19" y1="12" x2="5" y2="12"></line>
                         <polyline points="12 19 5 12 12 5"></polyline>
@@ -1033,8 +1128,16 @@
                 Scan using <strong>Paytm, GPay, PhonePe</strong> or any UPI App
             </div>
 
-            <div class="download-row">
-                <button class="btn-download-center" onclick="downloadQR()">
+            <!-- Direct Pay Button for Customers opening a Shared Link -->
+            <a id="direct-upi-pay-btn" class="btn-upi-pay-direct" href="#">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
+                </svg>
+                <span id="direct-upi-pay-label">Pay via UPI App</span>
+            </a>
+
+            <div class="download-row" id="qr-action-buttons">
+                <button class="btn-download-center" id="download-qr-btn" onclick="downloadQR()">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                         <polyline points="7 10 12 15 17 10"></polyline>
@@ -1042,7 +1145,18 @@
                     </svg>
                     <span>Download QR</span>
                 </button>
+                <button class="btn-share-link" id="share-link-btn" onclick="sharePaymentLink()">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="18" cy="5" r="3"></circle>
+                        <circle cx="6" cy="12" r="3"></circle>
+                        <circle cx="18" cy="19" r="3"></circle>
+                        <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                        <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                    </svg>
+                    <span>Share Link</span>
+                </button>
             </div>
+            <div class="share-toast" id="share-toast">Payment link copied! Paste in WhatsApp.</div>
         </div>
     </div>
 
@@ -1634,10 +1748,13 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     const TIMER_SECONDS = 60; // 1 Minute
 
     let isUnlocked = false;
+    let isSharedCustomerView = false;
     let activeProfile = null;
+    let selectedProfileIdx = 0;
     let countdownInterval = null;
     let autoLogoutTimer = null;
     let currentAmountStr = "";
+    let currentNoteStr = "";
     let limitExceededActive = false;
 
     const loginSection = document.getElementById("login-section");
@@ -1647,6 +1764,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     const loginUserInput = document.getElementById("login-user");
     const loginPassInput = document.getElementById("login-pass");
+    const loginSubmitBtn = document.getElementById("login-submit-btn");
+    const fingerprintBtn = document.getElementById("fingerprint-btn");
     const authError = document.getElementById("auth-error");
 
     const amountInput = document.getElementById("amount");
@@ -1654,7 +1773,26 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     const limitAlertMsg = document.getElementById("limit-alert-msg");
     const noteInput = document.getElementById("note");
     const disableTimerCb = document.getElementById("disable-timer-cb");
+    const generateBtn = document.getElementById("generate-btn");
     const timerBanner = document.getElementById("timer-banner");
+
+    const backQrBtn = document.getElementById("back-qr-btn");
+    const downloadQrBtn = document.getElementById("download-qr-btn");
+    const shareLinkBtn = document.getElementById("share-link-btn");
+
+    function updateProfileHighlight(index) {
+        const cards = Array.from(selectSection.querySelectorAll(".profile-card"));
+        if (!cards.length) return;
+        selectedProfileIdx = ((index % cards.length) + cards.length) % cards.length;
+        cards.forEach((card, idx) => {
+            if (idx === selectedProfileIdx) {
+                card.classList.add("kb-selected");
+                card.focus({ preventScroll: true });
+            } else {
+                card.classList.remove("kb-selected");
+            }
+        });
+    }
 
     function formatTimeMMSS(totalSec) {
         const mins = Math.floor(totalSec / 60);
@@ -1725,6 +1863,10 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         } catch (e) {}
     }
 
+    function playNavSound() {
+        playTone(520, 0.05, "sine", 0.14);
+    }
+
     function playSelectSound() {
         playTone(587.33, 0.11, "sine", 0.22);
     }
@@ -1760,8 +1902,78 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         }
     }
 
+    // Check if opened via a Shared Customer Payment Link (?to=shop&am=500&tn=...)
+    function checkSharedPaymentLink() {
+        try {
+            const params = new URLSearchParams(window.location.search);
+            const toParam = params.get("to");
+            const amParam = parseFloat(params.get("am"));
+            const tnParam = (params.get("tn") || "").trim();
+
+            if ((toParam === "shop" || toParam === "personal") && !isNaN(amParam) && amParam > 0 && amParam <= MAX_LIMIT) {
+                isSharedCustomerView = true;
+                activeProfile = PROFILES[toParam];
+                const formattedAmount = amParam.toFixed(2);
+                currentAmountStr = formattedAmount;
+                currentNoteStr = tnParam;
+
+                // Configure header for customer payment view
+                document.getElementById("header-default-icon").style.display = "none";
+                document.getElementById("header-hantex-logo").style.display = (toParam === "shop") ? "flex" : "none";
+                document.getElementById("header-mk-initials").style.display = (toParam === "personal") ? "flex" : "none";
+                document.getElementById("header-verified").style.display = "inline-flex";
+                document.getElementById("switch-account-btn").style.display = "none";
+                document.getElementById("logout-app-btn").style.display = "none";
+
+                document.getElementById("header-title").innerText = activeProfile.payeeName;
+                document.getElementById("header-subtitle").innerText = activeProfile.upiId;
+                document.querySelector(".upi-apps-strip").innerHTML = activeProfile.appsText;
+
+                let upiUrl = `upi://pay?pa=${encodeURIComponent(activeProfile.upiId)}&pn=${encodeURIComponent(activeProfile.payeeName)}`;
+                if (activeProfile.merchantCode) {
+                    upiUrl += `&mc=${activeProfile.merchantCode}`;
+                }
+                upiUrl += `&am=${formattedAmount}&cu=INR`;
+                if (tnParam) {
+                    upiUrl += `&tn=${encodeURIComponent(tnParam)}`;
+                }
+
+                const canvas = document.getElementById("qr-canvas");
+                renderOfflineQR(canvas, upiUrl, 220, activeProfile.key);
+
+                const formattedDisplay = Number(amParam).toLocaleString("en-IN", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2
+                });
+                document.getElementById("display-amount").innerText = "₹" + formattedDisplay;
+                document.getElementById("display-note").innerText = tnParam ? `Note: ${tnParam}` : "";
+
+                // Hide admin controls (Back, Timer, Share Link) and show Direct UPI App Pay button
+                document.querySelector(".qr-top-nav").style.display = "none";
+                timerBanner.style.display = "none";
+                document.getElementById("share-link-btn").style.display = "none";
+                document.getElementById("expired-overlay").style.display = "none";
+
+                const directPayBtn = document.getElementById("direct-upi-pay-btn");
+                directPayBtn.href = upiUrl;
+                document.getElementById("direct-upi-pay-label").innerText = `Pay ₹${formattedDisplay} via UPI App`;
+                directPayBtn.style.display = "flex";
+
+                loginSection.style.display = "none";
+                selectSection.style.display = "none";
+                inputSection.style.display = "none";
+                qrSection.style.display = "block";
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
     // Check active session first on page load; otherwise check biometrics
     async function initAppAuth() {
+        if (checkSharedPaymentLink()) {
+            return;
+        }
         try {
             const savedExpiry = parseInt(localStorage.getItem(SESSION_EXPIRY_KEY) || "0", 10);
             if (savedExpiry && Date.now() < savedExpiry) {
@@ -1772,7 +1984,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
             }
         } catch (e) {}
 
-        // Session expired or not logged in -> check fingerprint support
         try {
             if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
                 const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
@@ -1907,7 +2118,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         document.getElementById("switch-account-btn").style.display = "none";
         document.getElementById("logout-app-btn").style.display = "inline-flex";
 
-        // Show "Enable Fingerprint" banner if supported on HTTPS and not yet registered
         try {
             if (window.PublicKeyCredential && PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) {
                 const available = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
@@ -1915,6 +2125,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
                 document.getElementById("enable-bio-banner").style.display = (available && !savedCred) ? "flex" : "none";
             }
         } catch (e) {}
+
+        setTimeout(() => updateProfileHighlight(0), 40);
 
         if (!fromRefresh) {
             triggerHaptic(30);
@@ -1951,7 +2163,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         loginPassInput.value = "";
         authError.classList.remove("visible");
 
-        // Ensure fingerprint button shows on login screen if enrolled
         try {
             if (localStorage.getItem(BIO_CRED_KEY)) {
                 document.getElementById("fingerprint-unlock-area").style.display = "block";
@@ -1969,6 +2180,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         enterAutoFullscreen();
         extendSession();
         activeProfile = PROFILES[type];
+        selectedProfileIdx = (type === "shop") ? 0 : 1;
 
         document.getElementById("header-default-icon").style.display = "none";
         document.getElementById("header-hantex-logo").style.display = (type === "shop") ? "flex" : "none";
@@ -2015,6 +2227,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         qrSection.style.display = "none";
         selectSection.style.display = "block";
 
+        setTimeout(() => updateProfileHighlight(selectedProfileIdx), 40);
+
         triggerHaptic(20);
         playResetSound();
     }
@@ -2044,23 +2258,127 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         }
     });
 
-    // Global Enter Key Handler
+    // Comprehensive Full-App Keyboard Navigation (Arrow Keys + Enter)
     document.addEventListener("keydown", function(event) {
-        if (event.key === "Enter") {
-            event.preventDefault();
-            if (!isUnlocked) {
+        const key = event.key;
+        const isArrowUp = key === "ArrowUp";
+        const isArrowDown = key === "ArrowDown";
+        const isArrowLeft = key === "ArrowLeft";
+        const isArrowRight = key === "ArrowRight";
+        const isEnter = key === "Enter";
+
+        if (isSharedCustomerView) return;
+        if (!isArrowUp && !isArrowDown && !isArrowLeft && !isArrowRight && !isEnter) {
+            return;
+        }
+
+        // 1. LOGIN SCREEN NAVIGATION
+        if (!isUnlocked) {
+            const fpVisible = document.getElementById("fingerprint-unlock-area").style.display !== "none";
+            const loginFocusables = fpVisible
+                ? [loginUserInput, loginPassInput, loginSubmitBtn, fingerprintBtn]
+                : [loginUserInput, loginPassInput, loginSubmitBtn];
+            const curIdx = loginFocusables.indexOf(document.activeElement);
+
+            if (isArrowDown) {
+                event.preventDefault();
+                const next = loginFocusables[(curIdx + 1) % loginFocusables.length];
+                next.focus();
+                playNavSound();
+            } else if (isArrowUp) {
+                event.preventDefault();
+                const prev = loginFocusables[(curIdx - 1 + loginFocusables.length) % loginFocusables.length];
+                prev.focus();
+                playNavSound();
+            } else if (isEnter) {
+                event.preventDefault();
                 if (document.activeElement === loginUserInput) {
                     loginPassInput.focus();
+                    playNavSound();
+                } else if (document.activeElement === fingerprintBtn) {
+                    unlockWithFingerprint();
                 } else {
                     handlePasswordLogin();
                 }
-                return;
             }
-            if (!activeProfile) return;
-            if (qrSection.style.display === "block") {
-                resetForm();
-            } else {
-                generateQR();
+            return;
+        }
+
+        // 2. PROFILE SELECTION SCREEN NAVIGATION
+        if (!activeProfile) {
+            const cards = Array.from(selectSection.querySelectorAll(".profile-card"));
+            if (!cards.length) return;
+
+            if (isArrowDown || isArrowRight) {
+                event.preventDefault();
+                updateProfileHighlight(selectedProfileIdx + 1);
+                playNavSound();
+            } else if (isArrowUp || isArrowLeft) {
+                event.preventDefault();
+                updateProfileHighlight(selectedProfileIdx - 1);
+                playNavSound();
+            } else if (isEnter) {
+                event.preventDefault();
+                selectProfile(selectedProfileIdx === 0 ? "shop" : "personal");
+            }
+            return;
+        }
+
+        // 3. AMOUNT INPUT SCREEN NAVIGATION
+        if (inputSection.style.display === "block") {
+            const inputFocusables = [amountInput, disableTimerCb, noteInput, generateBtn];
+            const curIdx = inputFocusables.indexOf(document.activeElement);
+
+            if (isArrowDown) {
+                event.preventDefault();
+                const next = inputFocusables[(curIdx + 1) % inputFocusables.length];
+                next.focus();
+                playNavSound();
+            } else if (isArrowUp) {
+                event.preventDefault();
+                const prev = inputFocusables[(curIdx - 1 + inputFocusables.length) % inputFocusables.length];
+                prev.focus();
+                playNavSound();
+            } else if (isEnter) {
+                event.preventDefault();
+                if (document.activeElement === disableTimerCb) {
+                    disableTimerCb.checked = !disableTimerCb.checked;
+                    triggerHaptic(15);
+                    playNavSound();
+                } else {
+                    generateQR();
+                }
+            }
+            return;
+        }
+
+        // 4. QR DISPLAY SCREEN NAVIGATION
+        if (qrSection.style.display === "block") {
+            const expiredVisible = document.getElementById("expired-overlay").style.display === "flex";
+            const qrFocusables = expiredVisible
+                ? [document.querySelector("#expired-overlay button"), backQrBtn, downloadQrBtn, shareLinkBtn]
+                : [backQrBtn, downloadQrBtn, shareLinkBtn];
+            const curIdx = qrFocusables.indexOf(document.activeElement);
+
+            if (isArrowDown || isArrowRight) {
+                event.preventDefault();
+                const next = qrFocusables[(curIdx + 1) % qrFocusables.length];
+                next.focus();
+                playNavSound();
+            } else if (isArrowUp || isArrowLeft) {
+                event.preventDefault();
+                const prev = qrFocusables[(curIdx - 1 + qrFocusables.length) % qrFocusables.length];
+                prev.focus();
+                playNavSound();
+            } else if (isEnter) {
+                event.preventDefault();
+                if (document.activeElement === downloadQrBtn) {
+                    downloadQR();
+                } else if (document.activeElement === shareLinkBtn) {
+                    sharePaymentLink();
+                } else {
+                    resetForm();
+                }
             }
         }
     });
@@ -2091,6 +2409,8 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         const formattedAmount = amount.toFixed(2);
         currentAmountStr = formattedAmount;
         const note = noteInput.value.trim();
+        currentNoteStr = note;
+        document.getElementById("share-toast").style.display = "none";
 
         let upiUrl = `upi://pay?pa=${encodeURIComponent(activeProfile.upiId)}&pn=${encodeURIComponent(activeProfile.payeeName)}`;
         if (activeProfile.merchantCode) {
@@ -2216,6 +2536,46 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         link.download = `${safePrefix}_UPI_QR_INR_${currentAmountStr}.png`;
         link.href = exportCanvas.toDataURL("image/png");
         link.click();
+    }
+
+    async function sharePaymentLink() {
+        if (!activeProfile || !currentAmountStr) return;
+        extendSession();
+        triggerHaptic(25);
+
+        const baseUrl = window.location.href.split("?")[0].split("#")[0];
+        const params = new URLSearchParams();
+        params.set("to", activeProfile.key);
+        params.set("am", currentAmountStr);
+        if (currentNoteStr) {
+            params.set("tn", currentNoteStr);
+        }
+        const shareUrl = `${baseUrl}?${params.toString()}`;
+        const shareText = `Pay ₹${currentAmountStr} to ${activeProfile.payeeName}${currentNoteStr ? " (" + currentNoteStr + ")" : ""}`;
+
+        if (navigator.share) {
+            try {
+                await navigator.share({
+                    title: `Pay ₹${currentAmountStr} - ${activeProfile.payeeName}`,
+                    text: shareText,
+                    url: shareUrl
+                });
+                return;
+            } catch (err) {
+                if (err && err.name === "AbortError") return;
+            }
+        }
+
+        // Fallback: Copy link to clipboard and show confirmation toast
+        const toastEl = document.getElementById("share-toast");
+        try {
+            await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+            toastEl.innerText = "Payment link copied! Paste in WhatsApp.";
+            toastEl.style.display = "block";
+            playSelectSound();
+        } catch (e) {
+            prompt("Copy this payment link to share on WhatsApp:", shareUrl);
+        }
     }
 
     // Initialize session / fingerprint check on load

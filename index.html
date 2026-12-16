@@ -400,6 +400,7 @@
             border-radius: 16px;
             cursor: pointer;
             text-align: left;
+            text-decoration: none;
             width: 100%;
             transition: border-color 0.2s, background-color 0.2s, transform 0.12s, box-shadow 0.2s;
         }
@@ -1353,7 +1354,7 @@
 
         <!-- Step 1: Input Screen -->
         <div id="input-section">
-            <label class="input-label" for="amount">Enter Amount (Max ₹50,000)</label>
+            <label class="input-label" for="amount">Enter Amount</label>
             <div class="amount-box" id="amount-box">
                 <span class="currency-symbol">₹</span>
                 <input type="number" id="amount" placeholder="0.00" min="1" max="50000" step="any" enterkeyhint="next">
@@ -2158,7 +2159,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         cards.forEach((card, idx) => {
             if (idx === selectedProfileIdx) {
                 card.classList.add("kb-selected");
-                card.focus({ preventScroll: true });
             } else {
                 card.classList.remove("kb-selected");
             }
@@ -2171,20 +2171,44 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         return `${mins < 10 ? "0" + mins : mins}:${secs < 10 ? "0" + secs : secs}`;
     }
 
-    // Automatic Fullscreen on initial user interaction
-    function enterAutoFullscreen() {
+    // Fullscreen ONLY on first initial interaction/login, and never again if exited/dismissed
+    let fullscreenAttemptedOnce = false;
+    let fullscreenDismissedByUser = false;
+    let wasInFullscreen = false;
+
+    function handleFullscreenChange() {
+        const isFsNow = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        if (wasInFullscreen && !isFsNow) {
+            // User exited fullscreen: never auto-trigger fullscreen again
+            fullscreenDismissedByUser = true;
+        }
+        wasInFullscreen = isFsNow;
+    }
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", handleFullscreenChange);
+
+    function enterAutoFullscreen(forceFirstClick = false) {
+        if (fullscreenDismissedByUser) return;
+        if (!forceFirstClick && fullscreenAttemptedOnce) return;
+        fullscreenAttemptedOnce = true;
+
         const docEl = document.documentElement;
         if (!document.fullscreenElement && !document.webkitFullscreenElement) {
             if (docEl.requestFullscreen) {
-                docEl.requestFullscreen().catch(() => {});
+                docEl.requestFullscreen().then(() => {
+                    wasInFullscreen = true;
+                }).catch(() => {});
             } else if (docEl.webkitRequestFullscreen) {
                 docEl.webkitRequestFullscreen();
+                wasInFullscreen = true;
             }
         }
     }
 
-    document.addEventListener("pointerdown", enterAutoFullscreen, { once: true });
-    document.addEventListener("keydown", enterAutoFullscreen, { once: true });
+    document.addEventListener("pointerdown", function() {
+        enterAutoFullscreen(true);
+    }, { once: true });
 
     // Session persistence & 10-minute auto-logout management
     function extendSession(customExpiryMs = null) {
@@ -2456,7 +2480,7 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     }
 
     function handlePasswordLogin() {
-        enterAutoFullscreen();
+        enterAutoFullscreen(true);
         const u = loginUserInput.value.trim();
         const p = loginPassInput.value.trim();
 
@@ -2755,7 +2779,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
     }
 
     function selectProfile(type) {
-        enterAutoFullscreen();
         extendSession();
         applyInputScreenUI(type, false, false);
         pushAppHistory({ screen: "input", profile: type });
@@ -2926,7 +2949,6 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
     function generateQR() {
         if (!isUnlocked || !activeProfile) return;
-        enterAutoFullscreen();
         extendSession();
         const amount = parseFloat(amountInput.value);
 

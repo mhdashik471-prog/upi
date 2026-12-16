@@ -1356,7 +1356,7 @@
             <label class="input-label" for="amount">Enter Amount (Max ₹50,000)</label>
             <div class="amount-box" id="amount-box">
                 <span class="currency-symbol">₹</span>
-                <input type="number" id="amount" placeholder="0.00" min="1" max="50000" step="any">
+                <input type="number" id="amount" placeholder="0.00" min="1" max="50000" step="any" enterkeyhint="next">
             </div>
             <!-- Tiny Checkbox to Turn Off Timer -->
             <div class="timer-option-row">
@@ -1374,7 +1374,7 @@
                 <span>Maximum limit exceeded! Allowed up to ₹50,000.</span>
             </div>
             <div class="note-wrapper">
-                <input type="text" id="note" class="note-input" value="KDFK- " placeholder="Payment Notes" maxlength="40">
+                <input type="text" id="note" class="note-input" value="KDFK- " placeholder="Payment Notes" maxlength="40" enterkeyhint="go">
                 <div class="note-preset-bar" id="note-preset-bar">
                     <button type="button" class="note-preset-btn" onclick="applyNotePreset('KDFK- ', true)">KDFK- </button>
                     <button type="button" class="note-preset-btn" onclick="applyNotePreset('EX', false)">EX</button>
@@ -2871,10 +2871,17 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
                 playNavSound();
             } else if (isEnter) {
                 event.preventDefault();
-                if (document.activeElement === disableTimerCb) {
+                if (document.activeElement === amountInput) {
+                    noteInput.focus();
+                    const len = noteInput.value.length;
+                    try { noteInput.setSelectionRange(len, len); } catch (e) {}
+                    playNavSound();
+                } else if (document.activeElement === disableTimerCb) {
                     disableTimerCb.checked = !disableTimerCb.checked;
                     triggerHaptic(15);
                     playNavSound();
+                } else if (document.activeElement === noteInput) {
+                    generateQR();
                 } else {
                     generateQR();
                 }

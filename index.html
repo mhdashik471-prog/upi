@@ -1100,24 +1100,56 @@
             border-radius: 6px;
         }
 
+        .qr-wrapper.expired {
+            width: 254px;
+            height: 254px;
+            padding: 0;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: #fef2f2;
+            border: 1.5px solid #fecaca;
+            box-shadow: none;
+        }
+
         .qr-expired-overlay {
-            position: absolute;
-            inset: 0;
-            background: rgba(255, 255, 255, 0.96);
-            backdrop-filter: blur(3px);
-            border-radius: 18px;
+            position: relative;
+            width: 100%;
+            height: 100%;
+            background: #ffffff;
+            border-radius: 17px;
             display: none;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            padding: 16px;
+            gap: 6px;
+            padding: 20px;
+            z-index: 20;
         }
 
-        .qr-expired-overlay span {
-            font-size: 14px;
-            font-weight: 700;
+        .expired-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 999px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 2px;
+        }
+
+        .expired-title {
+            font-size: 16px;
+            font-weight: 800;
             color: #dc2626;
-            margin-bottom: 12px;
+            letter-spacing: -0.01em;
+        }
+
+        .expired-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
         }
 
         .upi-apps-strip {
@@ -1416,11 +1448,19 @@
             <div class="payable-amount" id="display-amount">₹0.00</div>
             <div class="payable-note" id="display-note"></div>
 
-            <div class="qr-wrapper">
+            <div class="qr-wrapper" id="qr-wrapper">
                 <canvas id="qr-canvas" width="220" height="220"></canvas>
                 <div class="qr-expired-overlay" id="expired-overlay">
-                    <span>Session Expired</span>
-                    <button class="btn" style="margin-top:2px; padding: 9px 18px; font-size: 13px;" onclick="resetForm()">Set New Amount</button>
+                    <div class="expired-icon" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <line x1="12" y1="8" x2="12" y2="12"></line>
+                            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                        </svg>
+                    </div>
+                    <div class="expired-title">Session Expired</div>
+                    <div class="expired-sub">QR code removed for security</div>
+                    <button class="btn" style="margin-top:4px; padding: 10px 20px; font-size: 13px; width: auto;" onclick="resetForm()">Set New Amount</button>
                 </div>
             </div>
 
@@ -2659,6 +2699,10 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
         renderOfflineQR(canvas, upiUrl, 220, activeProfile.qrLogoMode);
 
         document.getElementById("expired-overlay").style.display = "none";
+        const qrWrapper = document.getElementById("qr-wrapper");
+        const qrCanvas = document.getElementById("qr-canvas");
+        if (qrWrapper) qrWrapper.classList.remove("expired");
+        if (qrCanvas) qrCanvas.style.display = "block";
         document.getElementById("display-amount").innerText = "₹" + Number(amountNum).toLocaleString("en-IN", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
@@ -3002,7 +3046,17 @@ hantexFullImg.src = HANTEX_FULL_LOGO_SRC;
 
             if (timeLeft <= 0) {
                 clearInterval(countdownInterval);
+                const qrWrapper = document.getElementById("qr-wrapper");
+                const qrCanvas = document.getElementById("qr-canvas");
+                if (qrCanvas) {
+                    const qctx = qrCanvas.getContext("2d");
+                    qctx.clearRect(0, 0, qrCanvas.width, qrCanvas.height);
+                    qrCanvas.style.display = "none";
+                }
+                if (qrWrapper) qrWrapper.classList.add("expired");
                 expiredOverlay.style.display = "flex";
+                document.getElementById("qr-action-buttons").style.display = "none";
+                document.getElementById("share-toast").style.display = "none";
                 playExpireSound();
                 triggerHaptic([60, 50, 60]);
             }
